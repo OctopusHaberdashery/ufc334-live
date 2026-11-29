@@ -1,17 +1,17 @@
 {
- "updated": "2026-11-28T20:54:46Z",
+ "updated": "2026-11-29T00:53:32Z",
  "events": [
   {
    "id": "600062902",
    "name": "UFC 337",
-   "date": "2027-02-20T23:00Z",
+   "date": "2027-02-20T22:00Z",
    "state": "pre",
    "venue": "Kia Center"
   },
   {
    "id": "600062901",
    "name": "UFC Fight Night: Pyfer vs. Nickal",
-   "date": "2027-02-13T23:00Z",
+   "date": "2027-02-13T20:00Z",
    "state": "pre",
    "venue": "Rocket Arena"
   },
@@ -31,15 +31,15 @@
   },
   {
    "id": "600062900",
-   "name": "UFC Fight Night: Bonfim vs. Brady",
-   "date": "2027-01-23T23:00Z",
+   "name": "UFC Fight Night: Brady vs. Bonfim",
+   "date": "2027-01-23T22:00Z",
    "state": "pre",
    "venue": "Meta APEX"
   },
   {
    "id": "600062421",
    "name": "UFC Fight Night: Rodriguez vs. Garcia",
-   "date": "2027-01-16T23:00Z",
+   "date": "2027-01-16T22:00Z",
    "state": "pre",
    "venue": "American Airlines Center"
   },
