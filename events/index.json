@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04T21:29:01Z",
+ "updated": "2026-12-05T21:17:34Z",
  "events": [
   {
    "id": "600062902",
@@ -54,7 +54,7 @@
    "id": "600062700",
    "name": "UFC Fight Night: Adesanya vs Kopylov",
    "date": "2026-12-05T15:00Z",
-   "state": "pre",
+   "state": "in",
    "venue": "ANB Arena"
   },
   {
