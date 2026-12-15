@@ -21,11 +21,12 @@ jobs:
           python-version: "3.12"
       - run: pip install requests==2.32.3
       - run: python scraper/index.py
+      - run: python scraper/fights.py
       - name: Commit changes
         run: |
           git config user.name "ufc-tracker-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add events/index.json
+          git add events
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "Update UFC event list"
           git pull --rebase origin main
