@@ -191,6 +191,26 @@ a{color:var(--blue)}
   .list li{grid-template-columns:1fr}
   .vs{grid-template-columns:1fr;text-align:left}.corner.b{text-align:left}
 }
+/* Highlights link and search */
+.hl{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.05em;text-transform:uppercase;color:var(--red);text-decoration:none;flex:0 0 100%}
+.hl:hover{text-decoration:underline}
+#gs{font:500 14px var(--body);background:#1c2129;color:#fff;border:1px solid #39414d;border-radius:4px;padding:5px 10px;min-width:0;flex:1 1 240px;max-width:340px}
+#gs::placeholder{color:#9aa2b0}
+main.searching>section:not(#search-sec){display:none}
+#search-x{margin-left:auto}
+.sbtn{font:600 13px var(--body);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;text-transform:none;letter-spacing:0}
+.sbtn:hover{border-color:var(--red);color:var(--red)}
+.scards{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.sres{background:var(--panel);border:1px solid var(--line);padding:10px 14px;display:grid;gap:4px}
+.sres .t{font-family:var(--display);font-weight:800;font-size:22px;text-transform:uppercase;line-height:1.05}
+.slink{background:none;border:0;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;text-align:left}
+.slink:hover{color:var(--red)}
+.sres .nk{font-size:.68em;color:var(--muted);font-weight:600;letter-spacing:.02em}
+.sres .d{font-size:13px;color:var(--muted)}
+.sres .sn{font-size:14px;color:var(--muted);border-left:3px solid var(--upset);padding-left:8px}
+.sres .acts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:2px;font-size:13px}
+.sres .acts .hl{flex:0 0 auto}
+.fight.flash{outline:3px solid var(--red);outline-offset:2px}
 </style>
 
 <header class="top">
@@ -370,7 +390,7 @@ function fightCard(f){
   const pill = f.status==="final"?'<span class="pill final">Final</span>':f.status==="live"?'<span class="pill live">Live</span>':'<span class="pill next">Upcoming</span>';
   const tags = [];
   if(f.title.includes("title")) tags.push('<span class="tag title">Title</span>');
-  if(f.draw) tags.push('<span class="tag upset">Draw</span>');
+  if(f.draw) tags.push(`<span class="tag upset">${f.nc?"No contest":"Draw"}</span>`);
   if(f.upset) tags.push('<span class="tag upset">Upset</span>');
   if(f.finish) tags.push('<span class="tag fin">Finish</span>');
   if(f.retire) tags.push('<span class="tag ret">Retirement</span>');
@@ -388,7 +408,8 @@ function fightCard(f){
   let res = "";
   if(f.status==="final"){
     const w = f.draw ? "Draw" : f[f.winner];
-    res = `<div class="fr"><span class="res">${w} · ${f.method} · R${f.round} ${f.time}${f.scores?` (${f.scores})`:""}</span>${f.note?`<span class="note">${f.note}</span>`:""}</div>`;
+    const hl = /^https:\/\//.test(f.hl||"") ? f.hl : "https://www.youtube.com/results?search_query="+encodeURIComponent(`${f.red} vs ${f.blue} ${eventName()} highlights`);
+    res = `<div class="fr"><span class="res">${f.nc?"":w+" · "}${f.method} · R${f.round} ${f.time}${f.scores?` (${f.scores})`:""}</span>${f.note?`<span class="note">${f.note}</span>`:""}<a class="hl" href="${hl}" target="_blank" rel="noopener">▶ ${f.hl?"Watch highlights":"Fight highlights on YouTube"} ↗</a></div>`;
   } else if(f.status==="live"){
     res = `<div class="fr"><span class="res">${LIVE.round}</span><span class="note">Round-by-round notes are in the live panel above.</span></div>`;
   } else if(f.note){
@@ -396,7 +417,7 @@ function fightCard(f){
   }
   const mini = s ? `<div class="mini">${bar("Sig. strikes",s.sig[0],s.sig[1])}${bar("Takedowns",s.td[0],s.td[1])}${s.tot?bar("Total strikes",s.tot[0],s.tot[1]):""}${s.kd&&(s.kd[0]||s.kd[1])?bar("Knockdowns",s.kd[0],s.kd[1]):""}</div>${s.ctrl?`<div class="ctrl">Control time ${s.ctrl[0]} vs ${s.ctrl[1]}</div>`:""}` :
     (f.status==="final" ? `<div class="mini"><span class="note" style="font-size:12px;color:var(--muted)">Official strike and takedown totals pending from UFCStats.</span></div>`:"");
-  return `<article class="fight"><div class="fh"><span>${f.title}</span>${tags.join("")}${pill}</div><div class="fb">${side("red")}${side("blue")}</div>${res}${mini}</article>`;
+  return `<article class="fight" data-cid="${f.cid||""}"><div class="fh"><span>${f.title}</span>${tags.join("")}${pill}</div><div class="fb">${side("red")}${side("blue")}</div>${res}${mini}</article>`;
 }
 
 const FCACHE = {};

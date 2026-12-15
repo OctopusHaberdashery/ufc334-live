@@ -83,6 +83,7 @@ async function fromESPN(fc, ov){
     const [R,B] = cs; const st = c.status||{}; const ty = st.type||{};
     const titleTxt = (c.types&&c.types[0]&&c.types[0].text) || "";
     const f = {
+      cid: c.id,
       seg: SEG[segName]||"prelims",
       title: titleTxt ? titleTxt.replace(/^UFC /,"") : (c.type&&c.type.text || "Bout"),
       red: R.athlete.displayName, blue: B.athlete.displayName,
@@ -100,7 +101,7 @@ async function fromESPN(fc, ov){
       f.method = res.displayName || ty.detail || "Final";
       f.round = st.period; f.time = st.displayClock;
       if(/draw/i.test(res.name||res.displayName||"")) f.draw = true;
-      else if(/no.?contest/i.test(res.name||"")) { f.draw = true; f.method = "No contest"; }
+      else if(/no.?contest/i.test(res.name||"")) { f.draw = true; f.nc = true; f.method = "No contest"; }
       else f.winner = R.winner ? "red" : B.winner ? "blue" : undefined;
       if(!f.winner && !f.draw) f.draw = true;
       if(c.judgesScores && /Decision|Draw/i.test(f.method)) f.scores = c.judgesScores.split("|").map(x=>{ const n=x.trim().split("-").map(Number); return n.length===2&&!isNaN(n[0])? Math.max(...n)+"-"+Math.min(...n) : x.trim(); }).join(", ");
@@ -112,7 +113,7 @@ async function fromESPN(fc, ov){
       const flip = !same(o.red,f.red);
       const sw = obj => obj && (flip ? {red:obj.blue, blue:obj.red} : obj);
       if(o.odds) f.odds = sw(o.odds);
-      ["note","retire","upset","redTag"].forEach(k=>{ if(o[k]!=null) f[k]=o[k]; });
+      ["note","retire","upset","redTag","hl"].forEach(k=>{ if(o[k]!=null) f[k]=o[k]; });
       if(o.missedWeight) f.missedWeight = flip ? (o.missedWeight==="red"?"blue":"red") : o.missedWeight;
       if(o.redTag && flip){ delete f.redTag; }
       if(f.status!=="final" && o.status==="final"){ Object.assign(f,{status:"final",method:o.method,round:o.round,time:o.time,draw:o.draw,scores:o.scores}); if(o.winner) f.winner = flip ? (o.winner==="red"?"blue":"red") : o.winner; }
@@ -145,6 +146,91 @@ async function fromESPN(fc, ov){
   }
   return {fights, stats, live, state: (fc.meta&&fc.meta.gameState) || "pre"};
 }
+
+/* ---------- Search across every card ----------
+   Index: events/fights.json, rebuilt by the GitHub Action from ESPN (results, finish, nicknames, and the
+   low-blow / eye-poke / doctor pauses and knockdowns ESPN logs for each fight). Loaded the first time the box is used. */
+let SIDX = null, SIDX_P = null, FOCUS = null, SQ = "", STIMER = null;
+const nrm = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const STOPW = new Set("the a an of in at on and with that had has fight fights shot shots vs v versus to by for when where got was his her one who which".split(" "));
+const LOWB = ["low blow"], FOULS = ["low blow","eye poke","dq","disqualif","point deduction"];
+const SYN = { groin:LOWB, nut:LOWB, nuts:LOWB, cup:LOWB, lowblow:LOWB, balls:LOWB, eyepoke:["eye poke"], foul:FOULS, fouls:FOULS, illegal:FOULS,
+  knockout:["ko/tko"], ko:["ko/tko"], kod:["ko/tko"], tko:["ko/tko","tko"], sub:["submission"], tap:["submission"], tapped:["submission"], choke:["choke","guillotine","triangle"],
+  dec:["decision"], nc:["no contest"], disqualified:["dq","disqualif"], disqualification:["dq","disqualif"], belt:["title fight"], championship:["title fight"], champ:["title fight"],
+  rnc:["rear naked choke"], dropped:["knockdown"], knockdowns:["knockdown"], women:["women's"], womens:["women's"], overweight:["missed weight"], retired:["retire"], retirement:["retire"], upcoming:["upcoming"], live:["live now"] };
+const TAGTXT = { lb:["low-blow pause","low blow groin foul"], ep:["eye-poke pause","eye poke foul"], doc:["doctor check","doctor check"], kd:["knockdown","knockdown knocked down"] };
+function loadIdx(){
+  return SIDX_P || (SIDX_P = getJSON("events/fights.json", true).then(async d=>{
+    for(const [id,file] of Object.entries(OVERLAYS)){          // hand-written notes are searchable too
+      try{ const ov = await getJSON(file), ev = d.events.find(e=>e.id===id);
+        if(ev) for(const f of ev.fights){ const o = findOv(ov.FIGHTS||[], f.r, f.b); if(o){ if(o.note) f.note=o.note; if(o.retire) f.retire=1; if(o.missedWeight) f.mw=1; } }
+      }catch(e){}
+    }
+    SIDX = d; return d;
+  }).catch(e=>{ SIDX_P = null; throw e; }));
+}
+function hayOf(ev,f){
+  if(f._h) return f._h;
+  let when = ""; try{ when = new Date(ev.date).toLocaleDateString("en-US",{month:"long",year:"numeric"}); }catch(e){}
+  const res = f.st==="post" ? [f.m||"no winner", f.d, f.w?"":"no winner", /KO|Submission/i.test(f.m||"")?"finish stoppage":"", f.rd?"round "+f.rd:"", f.sc].filter(Boolean).join(" ") : f.st==="in" ? "live now" : "upcoming";
+  return f._h = nrm([f.r, f.b, f.rn, f.bn, ev.name, ev.venue, ev.city, when, f.wc, /^W /.test(f.wc||"")?"women's":"", f.title?"title fight":"", res,
+    Object.keys(f.tags||{}).map(k=>TAGTXT[k]?TAGTXT[k][1]:"").join(" "), f.note, f.retire?"retirement retire":"", f.mw?"missed weight":""].filter(Boolean).join(" | "));
+}
+function searchIdx(q){
+  const toks = nrm(q).split(/[^a-z0-9/'-]+/).filter(t=>t && !STOPW.has(t));
+  if(!toks.length) return null;
+  const alts = toks.map(t=>SYN[t]||[t]);
+  const hit = hay => alts.reduce((n,a)=>n+(a.some(x=>hay.includes(x))?1:0),0);
+  const rows = [];
+  for(const ev of SIDX.events) for(const f of ev.fights){ const n = hit(hayOf(ev,f)); if(n) rows.push({ev,f,n}); }
+  rows.sort((a,b)=>b.n-a.n || String(b.ev.date).localeCompare(String(a.ev.date)));
+  const full = rows.filter(x=>x.n===toks.length);
+  const cards = SIDX.events.filter(e=>hit(nrm([e.name,e.venue,e.city].join(" ")))===toks.length);
+  return {full, close: full.length ? [] : rows.slice(0,15), cards};
+}
+const resTxt = f => f.st==="in" ? "Live now" : f.st!=="post" ? "Upcoming"
+  : `${f.w==="r"?f.r:f.w==="b"?f.b:(f.m||"No winner")}${f.w&&f.m?" · "+f.m:""}${f.d?" ("+f.d+")":""}${f.rd?" · R"+f.rd+" "+(f.t||""):""}${f.sc?" ("+f.sc+")":""}`;
+function searchRow({ev,f}){
+  const nm = (n,k)=>esc(n)+(k?` <span class="nk">"${esc(k)}"</span>`:"");
+  const tg = Object.entries(f.tags||{}).map(([k,n])=>TAGTXT[k]?`${n} ${TAGTXT[k][0]}${n>1?"s":""}`:"").filter(Boolean).join(" · ");
+  const yt = "https://www.youtube.com/results?search_query="+encodeURIComponent(`${f.r} vs ${f.b} ${ev.name.split(":")[0].trim()} highlights`);
+  const go = `data-go="${esc(ev.id)}" data-cid="${esc(f.id)}"`;
+  return `<div class="sres"><div class="t"><button type="button" class="slink" ${go}>${nm(f.r,f.rn)} vs. ${nm(f.b,f.bn)}</button></div>
+    <div class="d">${esc(ev.name)} · ${fmtDate(ev.date)} · ${esc(f.wc)}${f.title?" · Title fight":""}</div><div>${esc(resTxt(f))}</div>
+    ${tg?`<div class="sn">ESPN's fight log: ${esc(tg)}</div>`:""}${f.note?`<div class="sn">${esc(f.note)}</div>`:""}
+    <div class="acts"><button type="button" class="sbtn" ${go}>Open on the card ›</button>${f.st==="post"?`<a class="hl" href="${yt}" target="_blank" rel="noopener">▶ Fight highlights on YouTube ↗</a>${/^https:\/\//.test(f.hl||"")?`<a href="${esc(f.hl)}" target="_blank" rel="noopener">ESPN clip ↗</a>`:""}`:""}</div></div>`;
+}
+function renderSearch(){
+  const main = document.querySelector("main"), sec = $("search-sec"), q = SQ.trim();
+  if(!q){ sec.hidden = true; main.classList.remove("searching"); return; }
+  sec.hidden = false; main.classList.add("searching");
+  if(!SIDX){ $("search-sub").textContent = ""; $("search-out").innerHTML = '<p class="note">Loading every card…</p>'; return; }
+  const r = searchIdx(q);
+  if(!r){ $("search-sub").textContent = ""; $("search-out").innerHTML = '<p class="note">Type a fighter, a nickname, a card, or something that happened, like "low blow" or "submission".</p>'; return; }
+  const list = r.full.length ? r.full : r.close, n = r.full.length;
+  $("search-sub").textContent = n ? `${n} ${n===1?"fight":"fights"}${n>40?", showing the newest 40":""}` : list.length ? "Nothing matched every word; closest fights shown" : "";
+  $("search-out").innerHTML = (r.cards.length ? `<div class="scards">${r.cards.slice(0,8).map(e=>`<button type="button" class="sbtn" data-go="${esc(e.id)}">${esc(e.name)} · ${fmtDate(e.date)}</button>`).join("")}</div>` : "")
+    + (list.slice(0,40).map(searchRow).join("") || (r.cards.length ? "" : '<p class="note">No fights match. Try fewer words or a different spelling. Search covers every card from last year onward.</p>'));
+}
+function closeSearch(){ document.getElementById("gs").value = ""; SQ = ""; renderSearch(); }
+function focusFight(){
+  if(FOCUS==null) return; const cid = FOCUS; FOCUS = null;
+  const el = cid ? document.querySelector(`.fight[data-cid="${cid}"]`) : null;
+  if(!el){ window.scrollTo(0,0); return; }
+  el.classList.add("flash"); el.scrollIntoView({block:"center"}); setTimeout(()=>el.classList.remove("flash"), 4000);
+}
+function goFight(id, cid){ FOCUS = cid||""; closeSearch(); if(id===CUR) focusFight(); else location.hash = "e-"+id; }
+document.getElementById("gs").addEventListener("focus", ()=>{ loadIdx().catch(()=>{}); });
+document.getElementById("gs").addEventListener("keydown", e=>{ if(e.key==="Escape") closeSearch(); });
+document.getElementById("gs").addEventListener("input", e=>{
+  SQ = e.target.value; clearTimeout(STIMER);
+  if(SQ.trim() && !SIDX) loadIdx().then(renderSearch).catch(()=>{ $("search-out").innerHTML = '<p class="note">Search could not load the fight list. Check your connection and try again.</p>'; });
+  STIMER = setTimeout(renderSearch, 120);
+});
+document.addEventListener("click", e=>{
+  const g = e.target.closest("[data-go]"); if(g){ goFight(g.dataset.go, g.dataset.cid); return; }
+  if(e.target.closest("#search-x")) closeSearch();
+});
 
 async function showEvent(id){
   let fc=null, ov=null;
@@ -211,6 +297,7 @@ function schedule(){
 async function refresh(){
   LAST_LOAD = Date.now();
   try{ await showEvent(CUR); }catch(e){ document.getElementById("sync").textContent="Offline, showing last loaded results"; }
+  focusFight();
   schedule();
 }
 async function boot(){

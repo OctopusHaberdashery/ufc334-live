@@ -12,7 +12,8 @@ const initials = n => n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase(
 let UPDATED, FIGHTS, STATS, FIGHTERS, LIVE, NOTES, BONUSES, WEIGHINS = {};`;
 let page=src.slice(0,a)+helpers+src.slice(b+'/* ===== END DATA ===== */'.length);
 page=page.replace(/\nrender\(\);\s*<\/script>/,'\n'+fs.readFileSync(path.join(__dirname,'app-loader.js'),'utf8')+'\n</script>');
-page=page.replace('<div class="venue">','<select id="evpick" aria-label="Choose an event"></select><div class="venue">');
+page=page.replace('<div class="venue">','<select id="evpick" aria-label="Choose an event"></select><input id="gs" type="search" placeholder="Search fights, fighters, low blows" aria-label="Search every card" autocomplete="off"><div class="venue">');
+page=page.replace('<main>','<main>\n  <section id="search-sec" hidden><h2>Search <small id="search-sub"></small><button type="button" id="search-x" class="sbtn">Close search</button></h2><div class="seg" id="search-out"></div></section>');
 page=page.replace('<div class="updated" id="updated"></div>','<div class="updated"><span id="updated"></span> · <span id="sync">Loading</span></div>');
 const title=(page.match(/<title>.*?<\/title>/)||[''])[0];
 page=page.replace(title,'').replace('<meta name="claude:viewport-fit-sides" content="cover">','');
