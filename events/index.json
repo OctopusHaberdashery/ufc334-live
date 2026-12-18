@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T18:25:57Z",
+ "updated": "2026-12-18T18:07:21Z",
  "events": [
   {
    "id": "600063640",
@@ -7,6 +7,13 @@
    "date": "2027-03-27T12:00Z",
    "state": "pre",
    "venue": "IG Arena"
+  },
+  {
+   "id": "600063764",
+   "name": "UFC Fight Night: London",
+   "date": "2027-03-20T17:00Z",
+   "state": "pre",
+   "venue": "The O2"
   },
   {
    "id": "600063620",
