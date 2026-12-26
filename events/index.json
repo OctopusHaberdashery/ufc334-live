@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25T19:18:53Z",
+ "updated": "2026-12-26T18:04:42Z",
  "events": [
   {
    "id": "600063640",
@@ -14,6 +14,13 @@
    "date": "2027-03-20T17:00Z",
    "state": "pre",
    "venue": "The O2"
+  },
+  {
+   "id": "600064100",
+   "name": "UFC Fight Night: Vegas",
+   "date": "2027-03-06T22:00Z",
+   "state": "pre",
+   "venue": "Meta APEX"
   },
   {
    "id": "600063620",
